@@ -562,19 +562,24 @@ function parse_entry(l::Parser, d)::Union{Nothing, ParserError}
     end
     last_key_part = l.dotted_keys[end]
 
-    v = get(d, last_key_part, nothing)
-    if v !== nothing
+    index = Base.ht_keyindex(d, last_key_part)
+    has_v = index > 0
+    if has_v
+        v = d.vals[index]
         @try check_allowed_add_key(l, v)
     end
 
     skip_ws(l)
     value = @try parse_value(l)
     # Not allowed to overwrite a value with an inline dict
-    if value isa Dict && haskey(d, last_key_part)
+    if value isa Dict && has_v
         return ParserError(ErrInlineTableRedefine)
     end
-    # TODO: Performance, hashing `last_key_part` again here
-    d[last_key_part] = value
+    if has_v
+        @inbounds d.vals[index] = value
+    else
+        d[last_key_part] = value
+    end
     return
 end
 
